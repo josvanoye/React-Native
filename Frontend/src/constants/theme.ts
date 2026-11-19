@@ -63,3 +63,41 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+// ── Aliases para los nuevos archivos del equipo ──────────────────────────────
+
+import { ViewStyle } from 'react-native';
+
+/** Paleta de colores — usada como `import { colors as c } from '../../constants/theme'` */
+export const colors = {
+  bg: '#FAF7F2',
+  card: '#FFFFFF',
+  purple: '#4A1D96',
+  purpleL: '#7C3AED',
+  purpleXL: '#3B0764',
+  lilac: '#EDE9FE',
+  cream: '#F4EFFC',
+  textMute: '#8B7BAA',
+  textMid: '#5B4B75',
+  border: '#E5DCF5',
+  text: '#1E0A40',
+  red: '#DC2626',
+  green: '#10B981',
+  amber: '#D97706',
+  admin: '#1E1B4B',
+};
+
+/** Fuentes tipográficas — usada como `import { fonts } from '../../constants/theme'` */
+export const fonts = {
+  regular: Platform.select({ ios: 'System', default: 'sans-serif' }),
+  bold: Platform.select({ ios: 'System', default: 'sans-serif-medium' }),
+  semibold: Platform.select({ ios: 'System', default: 'sans-serif-medium' }),
+  extra: Platform.select({ ios: 'System', default: 'sans-serif-black' }),
+  black: Platform.select({ ios: 'System', default: 'sans-serif-black' }),
+};
+
+/** Sombra compartida — usada como `import { shadow } from '../../constants/theme'` */
+export const shadow: ViewStyle = Platform.select({
+  ios: { shadowColor: '#4A1D96', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
+  default: { elevation: 3 },
+}) ?? {};
