@@ -17,15 +17,15 @@ export default function PerfilAdmin() {
           <View style={styles.avatar}><Text style={{ fontSize: 30 }}>🏫</Text></View>
           <View>
             <Text style={{ fontSize: 17, fontWeight: '600', color: '#fff' }}>Lic. Ana González R.</Text>
-            <Text style={{ fontSize: 12, color: '#DDD6FE' }}>Jefa de Servicios Escolares</Text>
-            <Text style={{ fontSize: 12, color: '#DDD6FE' }}>ana.gonzalez@uni.edu.mx</Text>
+            <Text style={{ fontSize: 12, color: '#DDD6FE' }}>Departamento de Servicios Escolares</Text>
+            <Text style={{ fontSize: 12, color: '#DDD6FE' }}>agonzalez@upv.edu.mx</Text>
           </View>
         </View>
       </Cabecera>
 
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
         <View style={[comun.tarjeta, { paddingVertical: 4 }]}>
-          {['✉️  ana.gonzalez@uni.edu.mx', '📞  +52 (55) 9876 5432', '🏫  Universidad Politécnica de México'].map(t => (
+          {['✉️  agonzalez@upv.edu.mx', '📞  +52 (834) 150 09 87', '🏫  Universidad Politécnica de Victoria'].map(t => (
             <Text key={t} style={{ fontSize: 14, color: C.text, paddingVertical: 12 }}>{t}</Text>
           ))}
         </View>
