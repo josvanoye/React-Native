@@ -25,11 +25,7 @@ export default function PerfilAdmin() {
 
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
         <View style={[comun.tarjeta, { paddingVertical: 4 }]}>
-<<<<<<< HEAD
           {['✉️  agonzalez@upv.edu.mx', '📞  +52 (834) 150 09 87', '🏫  Universidad Politécnica de Victoria'].map(t => (
-=======
-          {['✉️  ana.gonzalez@uni.edu.mx', '📞  +52 (55) 9876 5432', '🏫  Universidad Politécnica de Victoria'].map(t => (
->>>>>>> origin/mis-cambios
             <Text key={t} style={{ fontSize: 14, color: C.text, paddingVertical: 12 }}>{t}</Text>
           ))}
         </View>
