@@ -5,7 +5,7 @@ import { Boton, Encabezado, Fila, comun } from '@/components/ui';
 import { C } from '@/constants/colores';
 import { useApp } from '@/context/app-context';
 import { useAuth } from '@/context/auth-context';
-import { get, post } from '@/services/api';
+import { get } from '@/services/api';
 import { Documento, Ficha } from '@/services/tipos';
 
 type Paso = 'catalogo' | 'detalle' | 'confirmar' | 'exito';
@@ -46,32 +46,12 @@ export default function Solicitar() {
 
   async function confirmar() {
     if (!doc || enviando) return;
-    if (!usuario) {
-      setError('Tu sesión expiró. Vuelve a iniciar sesión.');
-      return;
-    }
     setEnviando(true);
     setError('');
     try {
-      const respuesta = await post<Ficha>('/solicitudes', {
-        estudiante_id: usuario.id,
-        documento_id: doc.id,
-        copias,
-      });
-      setFicha(respuesta);
-      // Mantiene al día las pantallas de seguimiento y avisos de la app.
-      crearSolicitud(
-        {
-          id: String(doc.id),
-          nombre: doc.nombre,
-          descripcion: doc.descripcion,
-          costo: Number(doc.costo),
-          dias: doc.dias_estimados,
-          icono: '',
-          emoji: '📄',
-        },
-        copias,
-      );
+      // crearSolicitud llama al backend y recarga la lista de solicitudes
+      const ficha = await crearSolicitud(doc.id, copias);
+      setFicha(ficha as Ficha);
       setPaso('exito');
     } catch (e) {
       setError((e as Error).message);

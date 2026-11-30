@@ -61,7 +61,7 @@ export default function Solicitudes() {
               </TouchableOpacity>
               {siguiente && (
                 <View style={{ borderTopWidth: 1, borderTopColor: C.border, padding: 12 }}>
-                  <TouchableOpacity onPress={() => avanzarEstado(s.id)} style={{ backgroundColor: C.cream, borderRadius: 12, paddingVertical: 9, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => { avanzarEstado(s.id); }} style={{ backgroundColor: C.cream, borderRadius: 12, paddingVertical: 9, alignItems: 'center' }}>
                     <Text style={{ fontSize: 12, fontWeight: '600', color: C.purpleXL }}>Avanzar → {ETIQUETAS_ESTADO[siguiente]}</Text>
                   </TouchableOpacity>
                 </View>

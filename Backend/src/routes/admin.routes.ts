@@ -23,6 +23,7 @@
 // Router = un mini-servidor donde definimos rutas.
 // Request y Response = los tipos de la petición (lo que llega) y la respuesta (lo que mandamos).
 import { Router, Request, Response } from "express";
+import { soloAdmin } from "../middleware/auth.middleware";
 
 // RowDataPacket = tipo base de una fila que devuelve MySQL (lo extendemos abajo).
 import { RowDataPacket } from "mysql2";
@@ -68,18 +69,14 @@ const SIGUIENTE: Record<number, number> = {
 // (si el administrador no escribe otra).
 const VENTANILLA_POR_DEFECTO = "Ventanilla 3";
 
-// TEMPORAL: id del administrador que hace el cambio. Debe existir en la tabla
-// "administradores", porque seguimiento y solicitudes lo guardan con llave foránea.
-// Cuando esté el login con token, se reemplaza por el id del administrador de la sesión.
-const ID_ADMIN_TEMPORAL = 1;
+// TEMPORAL: id del administrador que hace el cambio removido — ahora viene del token JWT.
+// Se obtiene con req.usuario!.id en cada ruta que lo necesita.
 
 // Creamos el grupo de rutas de este archivo.
 const router = Router();
 
-// TODO (cuando tengas el middleware de Joseline): proteger TODAS las rutas de abajo.
-//   router.use(soloAdministradores);
-// Debe verificar el token y que el rol sea "administrador". Sin esto, cualquiera que
-// llegue al servidor podría validar pagos.
+// Todas las rutas del panel admin requieren token de administrador
+router.use(soloAdmin);
 
 // ---------------------------------------------------------------------
 // 2) TIPOS DE LAS FILAS QUE DEVUELVE MySQL
@@ -117,8 +114,8 @@ interface FilaConteo extends RowDataPacket {
 
 // Convierte el :id de la dirección (que llega como texto) en un número entero positivo.
 // Devuelve null si no sirve (por ejemplo "abc", "0" o "-3").
-function idValido(valor: string): number | null {
-  const n = Number(valor);
+function idValido(valor: string | string[]): number | null {
+  const n = Number(Array.isArray(valor) ? valor[0] : valor);
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
@@ -175,37 +172,38 @@ type Despues = (conn: Conexion, solicitudId: number, nuevo: number) => Promise<v
 // mismas 30 líneas de transacción cuatro veces.
 async function transicion(
   res: Response,
+  req: Request,
   id: number,
   permitidos: number[],
   destino: (actual: number) => number,
   opciones: { extra?: Despues } = {}
 ): Promise<void> {
-  const conn = await connection.getConnection(); // toma UNA conexión del pool
+  const adminId = req.usuario!.id;
+  const conn = await connection.getConnection();
   try {
     await conn.beginTransaction();
 
     const actual = await estatusActual(conn, id);
     if (actual === null) {
       await conn.rollback();
-      res.status(404).json({ error: "Solicitud no encontrada" }); // 404 = no existe
+      res.status(404).json({ error: "Solicitud no encontrada" });
       return;
     }
     if (!permitidos.includes(actual)) {
       await conn.rollback();
-      // 409 = la acción choca con el estado actual de la solicitud
       res.status(409).json({ error: "Esa acción no se puede hacer en el estatus actual", estatus_actual: actual });
       return;
     }
 
     const nuevo = destino(actual);
-    await aplicarEstatus(conn, id, nuevo, ID_ADMIN_TEMPORAL);
+    await aplicarEstatus(conn, id, nuevo, adminId);
     if (opciones.extra) await opciones.extra(conn, id, nuevo);
 
     await conn.commit();
     res.json({ id, estatus_id: nuevo });
   } catch (err) {
-    await conn.rollback(); // si algo falló a la mitad, se deshace todo
-    console.error(err); // se imprime en la terminal del servidor para que veas qué pasó
+    await conn.rollback();
+    console.error(err);
     res.status(500).json({ error: "Error en el servidor" });
   } finally {
     conn.release();
@@ -318,101 +316,43 @@ router.get("/metricas", async (_req: Request, res: Response) => {
 // ---------------------------------------------------------------------
 router.patch("/solicitudes/:id/validar-pago", async (req: Request, res: Response) => {
   const id = idValido(req.params.id);
-  if (id === null) {
-    res.status(400).json({ error: "Id inválido" }); // 400 = petición mal hecha
-    return;
-  }
-  await transicion(
-    res,
-    id,
-    [ESTATUS.FICHA_GENERADA, ESTATUS.PAGO_EN_BANCO], // desde qué estatus se permite
-    () => ESTATUS.PAGO_VALIDADO, // a cuál pasa
-    {
-      // Paso extra, dentro de la MISMA transacción: si falla, también se deshace el cambio de estatus.
-      extra: async (conn, solicitudId) => {
-        await conn.query(
-          `UPDATE fichas_pago
-           SET pago_validado = 1, validado_por = ?, fecha_validacion = NOW()
-           WHERE solicitud_id = ?`,
-          [ID_ADMIN_TEMPORAL, solicitudId]
-        );
-      },
-    }
-  );
+  if (id === null) { res.status(400).json({ error: "Id inválido" }); return; }
+  const adminId = req.usuario!.id;
+  await transicion(res, req, id, [ESTATUS.FICHA_GENERADA, ESTATUS.PAGO_EN_BANCO], () => ESTATUS.PAGO_VALIDADO, {
+    extra: async (conn, solicitudId) => {
+      await conn.query(
+        `UPDATE fichas_pago SET pago_validado = 1, validado_por = ?, fecha_validacion = NOW() WHERE solicitud_id = ?`,
+        [adminId, solicitudId]
+      );
+    },
+  });
 });
 
-// ---------------------------------------------------------------------
-// 7) RUTA: PATCH /api/admin/solicitudes/:id/rechazar-pago
-//    El pago no es válido (referencia incorrecta, monto distinto...).
-//    La solicitud pasa a "Pago rechazado".
-// ---------------------------------------------------------------------
 router.patch("/solicitudes/:id/rechazar-pago", async (req: Request, res: Response) => {
   const id = idValido(req.params.id);
-  if (id === null) {
-    res.status(400).json({ error: "Id inválido" });
-    return;
-  }
-  await transicion(
-    res,
-    id,
-    [ESTATUS.FICHA_GENERADA, ESTATUS.PAGO_EN_BANCO],
-    () => ESTATUS.PAGO_RECHAZADO
-  );
+  if (id === null) { res.status(400).json({ error: "Id inválido" }); return; }
+  await transicion(res, req, id, [ESTATUS.FICHA_GENERADA, ESTATUS.PAGO_EN_BANCO], () => ESTATUS.PAGO_RECHAZADO);
 });
 
-// ---------------------------------------------------------------------
-// 8) RUTA: PATCH /api/admin/solicitudes/:id/avanzar
-//    El botón "Avanzar" de la pantalla: pasa la solicitud a la siguiente etapa
-//    según el mapa SIGUIENTE de arriba.
-//    Cuerpo opcional: { "ventanilla": "Ventanilla 2" } (solo se usa al llegar a
-//    "Listo para recoger", para decirle al alumno a dónde ir).
-// ---------------------------------------------------------------------
 router.patch("/solicitudes/:id/avanzar", async (req: Request, res: Response) => {
   const id = idValido(req.params.id);
-  if (id === null) {
-    res.status(400).json({ error: "Id inválido" });
-    return;
-  }
-  // "?." = si no llegó cuerpo, no falla. Solo aceptamos la ventanilla si es texto.
+  if (id === null) { res.status(400).json({ error: "Id inválido" }); return; }
   const enviada = typeof req.body?.ventanilla === "string" ? req.body.ventanilla.trim() : "";
-
-  await transicion(
-    res,
-    id,
-    Object.keys(SIGUIENTE).map(Number), // los estatus desde los que SÍ se puede avanzar
-    (actual) => SIGUIENTE[actual], // busca cuál sigue en el mapa
-    {
-      extra: async (conn, solicitudId, nuevo) => {
-        // La ventanilla solo se guarda cuando el documento queda listo para recoger.
-        if (nuevo === ESTATUS.LISTO_PARA_RECOGER) {
-          await conn.query("UPDATE solicitudes SET ventanilla = ? WHERE id = ?", [
-            enviada !== "" ? enviada : VENTANILLA_POR_DEFECTO,
-            solicitudId,
-          ]);
-        }
-      },
-    }
-  );
+  await transicion(res, req, id, Object.keys(SIGUIENTE).map(Number), (actual) => SIGUIENTE[actual], {
+    extra: async (conn, solicitudId, nuevo) => {
+      if (nuevo === ESTATUS.LISTO_PARA_RECOGER) {
+        await conn.query("UPDATE solicitudes SET ventanilla = ? WHERE id = ?", [
+          enviada !== "" ? enviada : VENTANILLA_POR_DEFECTO, solicitudId,
+        ]);
+      }
+    },
+  });
 });
 
-// ---------------------------------------------------------------------
-// 9) RUTA: PATCH /api/admin/solicitudes/:id/cancelar
-//    Cancela una solicitud, pero solo ANTES de que esté pagada (estatus 1, 2 o 3).
-//    Si ya se pagó, responde 409.
-//    Se cambia el estatus a "Cancelada" y NO se borra la fila: así queda historial.
-// ---------------------------------------------------------------------
 router.patch("/solicitudes/:id/cancelar", async (req: Request, res: Response) => {
   const id = idValido(req.params.id);
-  if (id === null) {
-    res.status(400).json({ error: "Id inválido" });
-    return;
-  }
-  await transicion(
-    res,
-    id,
-    [ESTATUS.SOLICITUD_ENVIADA, ESTATUS.FICHA_GENERADA, ESTATUS.PAGO_EN_BANCO],
-    () => ESTATUS.CANCELADA
-  );
+  if (id === null) { res.status(400).json({ error: "Id inválido" }); return; }
+  await transicion(res, req, id, [ESTATUS.SOLICITUD_ENVIADA, ESTATUS.FICHA_GENERADA, ESTATUS.PAGO_EN_BANCO], () => ESTATUS.CANCELADA);
 });
 
 // Dejamos "router" disponible para que server.ts lo importe.

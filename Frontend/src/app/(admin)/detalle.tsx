@@ -28,8 +28,8 @@ export default function Detalle() {
   const actual = ORDEN_ESTADOS.indexOf(sol.estado);
   const siguiente = ORDEN_ESTADOS[actual + 1];
 
-  function avanzar() {
-    avanzarEstado(sol!.id, obs);
+  async function avanzar() {
+    await avanzarEstado(sol!.id, obs);
     router.back();
   }
 

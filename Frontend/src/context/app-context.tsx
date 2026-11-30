@@ -1,97 +1,227 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+// AppContext — estado global de la app.
+// Ahora carga solicitudes y avisos del backend real usando el token del usuario.
+// El diseño de las pantallas no cambia: siguen usando useApp() exactamente igual.
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 
-import { useAuth } from '@/context/auth-context';
-import {
-  ALUMNO,
-  AVISOS_INICIALES,
-  Aviso,
-  DocumentoTipo,
-  ETIQUETAS_ESTADO,
-  ORDEN_ESTADOS,
-  Solicitud,
-  SOLICITUDES_INICIALES,
-} from '@/data/datos';
+import { Aviso, EstadoSolicitud, Solicitud } from '@/data/datos';
+import { API_URL } from '@/services/auth-api';
+import { useAuth } from './auth-context';
+
+// ─── Tipos ───────────────────────────────────────────────────────────────────
 
 type AppContextType = {
+  // Solicitudes (alumnos ven las suyas; admins ven todas)
   solicitudes: Solicitud[];
+  cargandoSolicitudes: boolean;
+  recargarSolicitudes: () => void;
+
+  // Avisos (solo alumnos)
   avisos: Aviso[];
   noLeidos: number;
-  // Ahora regresa la solicitud creada para poder mostrar su ficha de pago
-  crearSolicitud: (doc: DocumentoTipo, copias: number) => Solicitud;
-  avanzarEstado: (id: string, observaciones?: string) => void;
   marcarAvisosLeidos: () => void;
+
+  // Crear solicitud (alumno): llama al backend y recarga
+  crearSolicitud: (documentoId: number, copias: number) => Promise<{ folio: string; referencia: string; monto: number; fecha_limite: string }>;
+
+  // Avanzar estado (admin): llama al backend y recarga
+  avanzarEstado: (solicitudId: string, observaciones?: string) => Promise<void>;
 };
+
+// ─── Helpers de fetch ─────────────────────────────────────────────────────────
+
+async function apiFetch<T>(path: string, token: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...(init?.headers ?? {}),
+    },
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data as { error?: string })?.error ?? 'Error del servidor');
+  return data as T;
+}
+
+// ─── Mapeadores de respuesta del backend ──────────────────────────────────────
+
+// Mapea el estatus_id del backend a los estados que usa el frontend
+const MAPA_ESTADO: Record<number, EstadoSolicitud> = {
+  1: 'solicitud',
+  2: 'solicitud',   // ficha generada → sigue en "solicitud" para el alumno
+  3: 'solicitud',   // pago en banco
+  4: 'preparacion', // pago validado
+  5: 'preparacion', // en preparación
+  6: 'listo',
+  7: 'entregado',
+  8: 'entregado',   // cancelada
+  9: 'solicitud',   // pago rechazado
+};
+
+function formatFecha(fecha: string | Date): string {
+  const d = new Date(fecha);
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+// Respuesta de GET /api/solicitudes (alumno) y GET /api/admin/solicitudes (admin)
+interface RawSolicitud {
+  id: number;
+  folio: string;
+  documento: string;
+  copias: number;
+  importe_total: number;
+  estatus_id: number;
+  estatus: string;
+  fecha_solicitud: string;
+  referencia?: string | null;
+  monto?: number | null;
+  fecha_limite?: string | null;
+  // Campos de alumno
+  nombre?: string;
+  matricula?: string;
+  carrera?: string;
+  cuatrimestre?: number;
+  correo?: string;
+  // Campos de admin
+  alumno?: string;
+  pago_validado?: number | null;
+}
+
+function mapSolicitud(r: RawSolicitud): Solicitud {
+  return {
+    id: r.folio,
+    nombreAlumno: r.nombre ?? r.alumno ?? '',
+    matricula: r.matricula ?? '',
+    carrera: r.carrera ?? '',
+    cuatrimestre: r.cuatrimestre ? `${r.cuatrimestre}°` : '',
+    correo: r.correo ?? '',
+    documento: r.documento,
+    copias: r.copias,
+    estado: MAPA_ESTADO[r.estatus_id] ?? 'solicitud',
+    fecha: formatFecha(r.fecha_solicitud),
+    observaciones: '',
+    monto: r.monto ?? r.importe_total,
+    referenciaPago: r.referencia ?? undefined,
+    fechaLimitePago: r.fecha_limite ?? undefined,
+  };
+}
+
+// Respuesta de GET /api/notificaciones
+interface RawAviso {
+  id: number;
+  solicitud_id: number;
+  folio: string;
+  titulo: string;
+  mensaje: string;
+  leido: boolean;
+  fecha: string;
+}
+
+function formatTiempo(fecha: string): string {
+  const diff = Date.now() - new Date(fecha).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Ahora';
+  if (mins < 60) return `Hace ${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `Hace ${hrs} h`;
+  const dias = Math.floor(hrs / 24);
+  if (dias < 7) return `Hace ${dias} día${dias > 1 ? 's' : ''}`;
+  return `Hace ${Math.floor(dias / 7)} sem`;
+}
+
+function mapAviso(r: RawAviso): Aviso {
+  return {
+    id: String(r.id),
+    titulo: r.titulo,
+    texto: r.mensaje,
+    hora: formatTiempo(r.fecha),
+    leido: r.leido,
+    solicitudId: r.folio,
+  };
+}
+
+// ─── Contexto ─────────────────────────────────────────────────────────────────
 
 const AppContext = createContext<AppContextType | null>(null);
 
-// Convierte una fecha a texto dd/mm/aaaa
-function formatoFecha(d: Date) {
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
 export function AppProvider({ children }: { children: ReactNode }) {
-  const { usuario } = useAuth();
-  const [solicitudes, setSolicitudes] = useState<Solicitud[]>(SOLICITUDES_INICIALES);
-  const [avisos, setAvisos] = useState<Aviso[]>(AVISOS_INICIALES);
+  const { sesion, usuario } = useAuth();
+  const token = sesion?.token ?? '';
+
+  const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
+  const [cargandoSolicitudes, setCargandoSolicitudes] = useState(false);
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
 
   const noLeidos = avisos.filter(a => !a.leido).length;
 
-  function crearSolicitud(doc: DocumentoTipo, copias: number) {
-    const hoy = new Date();
-    const numero = solicitudes.length + 1;
-    const matricula = usuario?.matricula || ALUMNO.matricula;
-    const id = `REQ-${hoy.getFullYear()}-${String(numero).padStart(3, '0')}`;
+  // ── Cargar solicitudes ────────────────────────────────────────────────────
+  const recargarSolicitudes = useCallback(() => {
+    if (!token || !usuario) return;
+    setCargandoSolicitudes(true);
+    const ruta = usuario.rol === 'admin' ? '/api/admin/solicitudes' : '/api/solicitudes';
+    apiFetch<RawSolicitud[]>(ruta, token)
+      .then(data => setSolicitudes(data.map(mapSolicitud)))
+      .catch(() => {/* silencioso: se muestra lista vacía */ })
+      .finally(() => setCargandoSolicitudes(false));
+  }, [token, usuario]);
 
-    // La fecha límite de pago es 5 días después de solicitar
-    const limite = new Date(hoy);
-    limite.setDate(limite.getDate() + 5);
+  // ── Cargar avisos (solo alumno) ───────────────────────────────────────────
+  const recargarAvisos = useCallback(() => {
+    if (!token || usuario?.rol !== 'alumno') return;
+    apiFetch<RawAviso[]>('/api/notificaciones', token)
+      .then(data => setAvisos(data.map(mapAviso)))
+      .catch(() => { });
+  }, [token, usuario]);
 
-    const nueva: Solicitud = {
-      id,
-      nombreAlumno: usuario?.nombre || ALUMNO.nombre,
-      matricula,
-      carrera: ALUMNO.carrera,
-      cuatrimestre: ALUMNO.cuatrimestre,
-      correo: usuario?.correo || ALUMNO.correo,
-      documento: doc.nombre,
-      copias,
-      estado: 'solicitud',
-      fecha: formatoFecha(hoy),
-      observaciones: '',
-      monto: doc.costo * copias,
-      referenciaPago: `UPV-${matricula}-${String(numero).padStart(3, '0')}`,
-      fechaLimitePago: formatoFecha(limite),
-    };
-    setSolicitudes(prev => [...prev, nueva]);
-    setAvisos(prev => [
-      { id: `n${Date.now()}`, titulo: 'Solicitud enviada', texto: `Tu solicitud de ${doc.nombre} fue recibida y está en proceso.`, hora: 'Ahora', leido: false, solicitudId: id },
-      ...prev,
-    ]);
-    return nueva;
-  }
+  // Cargar al iniciar sesión y cuando cambie el token
+  useEffect(() => {
+    if (!token || !usuario) {
+      setSolicitudes([]);
+      setAvisos([]);
+      return;
+    }
+    recargarSolicitudes();
+    if (usuario.rol === 'alumno') recargarAvisos();
+  }, [token, usuario]);
 
-  function avanzarEstado(id: string, observaciones?: string) {
-    const sol = solicitudes.find(s => s.id === id);
-    if (!sol) return;
-    const siguiente = ORDEN_ESTADOS[ORDEN_ESTADOS.indexOf(sol.estado) + 1];
-    if (!siguiente) return;
-    setSolicitudes(prev =>
-      prev.map(s => (s.id === id ? { ...s, estado: siguiente, observaciones: observaciones ?? s.observaciones } : s)),
+  // ── Crear solicitud (alumno) ──────────────────────────────────────────────
+  async function crearSolicitud(documentoId: number, copias: number) {
+    const result = await apiFetch<{ folio: string; referencia: string; monto: number; fecha_limite: string }>(
+      '/api/solicitudes',
+      token,
+      { method: 'POST', body: JSON.stringify({ documento_id: documentoId, copias }) }
     );
-    setAvisos(prev => [
-      { id: `n${Date.now()}`, titulo: ETIQUETAS_ESTADO[siguiente], texto: `Estado actualizado: ${ETIQUETAS_ESTADO[siguiente]} para ${sol.documento}.`, hora: 'Ahora', leido: false, solicitudId: id },
-      ...prev,
-    ]);
+    // Recarga para que el alumno vea su nueva solicitud inmediatamente
+    recargarSolicitudes();
+    return result;
   }
 
-  function marcarAvisosLeidos() {
+  // ── Avanzar estado (admin) ────────────────────────────────────────────────
+  async function avanzarEstado(solicitudId: string, _observaciones?: string) {
+    // solicitudId es el folio (REQ-2026-001), necesitamos el id numérico
+    const sol = solicitudes.find(s => s.id === solicitudId);
+    if (!sol) return;
+    // El id numérico está oculto en el folio: REQ-YYYY-NNN → NNN
+    const numericId = parseInt(solicitudId.split('-').pop() ?? '0', 10);
+    if (!numericId) return;
+    await apiFetch(`/api/admin/solicitudes/${numericId}/avanzar`, token, { method: 'PATCH' });
+    recargarSolicitudes();
+  }
+
+  // ── Marcar avisos como leídos ─────────────────────────────────────────────
+  async function marcarAvisosLeidos() {
     setAvisos(prev => prev.map(a => ({ ...a, leido: true })));
+    if (token && usuario?.rol === 'alumno') {
+      await apiFetch('/api/notificaciones/leidas', token, { method: 'PATCH' }).catch(() => { });
+    }
   }
 
   return (
-    <AppContext.Provider value={{ solicitudes, avisos, noLeidos, crearSolicitud, avanzarEstado, marcarAvisosLeidos }}>
+    <AppContext.Provider value={{
+      solicitudes, cargandoSolicitudes, recargarSolicitudes,
+      avisos, noLeidos, marcarAvisosLeidos,
+      crearSolicitud, avanzarEstado,
+    }}>
       {children}
     </AppContext.Provider>
   );

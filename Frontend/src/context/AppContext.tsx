@@ -34,8 +34,8 @@ function today() {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [requests, setRequests] = useState<AppRequest[]>(SAMPLE_REQUESTS);
-  const [notifications, setNotifications] = useState<AppNotification[]>(SAMPLE_NOTIFICATIONS);
+  const [requests, setRequests] = useState<AppRequest[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 

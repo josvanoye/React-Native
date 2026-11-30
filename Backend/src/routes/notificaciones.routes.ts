@@ -1,59 +1,45 @@
-// QUE HACE: los avisos del alumno. No hay tabla nueva: cada fila de "seguimiento" (un cambio de
-//           estatus) ES una notificacion; el campo "leido" dice si el alumno ya la vio.
-//           El texto del aviso depende del estatus al que cambio la solicitud.
-import { Router, Request, Response } from "express";
-// RowDataPacket = tipo de una fila que devuelve un SELECT.
+// notificaciones.routes.ts — avisos del alumno basados en la tabla seguimiento.
+// El estudiante_id ya viene del token JWT (soloAlumno), no del query param.
+import { Request, Response, Router } from "express";
 import { RowDataPacket } from "mysql2";
 
-// La misma conexion (pool) que usan solicitudes.routes.ts y admin.routes.ts.
 import connection from "../database/connection";
+import { soloAlumno } from "../middleware/auth.middleware";
 
-// Forma de cada fila que leemos al listar los avisos.
 interface FilaAviso extends RowDataPacket {
-  id: number;            // id de la fila de seguimiento
+  id: number;
   solicitud_id: number;
   folio: string;
   documento: string;
   estatus_id: number;
-  leido: number;         // MySQL entrega 0 o 1
+  leido: number;
   fecha_cambio: Date;
 }
 
-// Forma de la fila del contador.
 interface FilaContador extends RowDataPacket {
   total: number;
 }
 
-// Titulo y mensaje de cada aviso segun el estatus nuevo. El estatus 1 (Solicitud enviada)
-// no genera aviso: nace junto con el 2 y seria repetir lo mismo dos veces.
+// Texto de cada aviso según el nuevo estatus
 const TEXTOS: Record<number, { titulo: string; mensaje: (doc: string) => string }> = {
-  2: { titulo: "Ficha generada",     mensaje: (d) => `Se generó tu ficha de pago de ${d}.` },
-  3: { titulo: "Pago en revisión",   mensaje: (d) => `Recibimos tu pago de ${d} y se está revisando.` },
-  4: { titulo: "Pago validado",      mensaje: (d) => `Tu pago de ${d} fue validado.` },
-  5: { titulo: "En preparación",     mensaje: (d) => `Tu ${d} se está preparando.` },
-  6: { titulo: "Listo para recoger", mensaje: (d) => `Tu ${d} está listo. Pasa por él a Servicios Escolares.` },
-  7: { titulo: "Entregado",          mensaje: (d) => `Tu ${d} fue entregado.` },
+  2: { titulo: "Ficha generada",      mensaje: (d) => `Se generó tu ficha de pago de ${d}.` },
+  3: { titulo: "Pago en revisión",    mensaje: (d) => `Recibimos tu pago de ${d} y se está revisando.` },
+  4: { titulo: "Pago validado",       mensaje: (d) => `Tu pago de ${d} fue validado.` },
+  5: { titulo: "En preparación",      mensaje: (d) => `Tu ${d} se está preparando.` },
+  6: { titulo: "Listo para recoger",  mensaje: (d) => `Tu ${d} está listo. Pasa por él a Servicios Escolares.` },
+  7: { titulo: "Entregado",           mensaje: (d) => `Tu ${d} fue entregado.` },
   8: { titulo: "Solicitud cancelada", mensaje: (d) => `Tu solicitud de ${d} fue cancelada.` },
-  9: { titulo: "Pago rechazado",     mensaje: (d) => `Tu pago de ${d} fue rechazado. Acude a Servicios Escolares.` },
+  9: { titulo: "Pago rechazado",      mensaje: (d) => `Tu pago de ${d} fue rechazado. Acude a Servicios Escolares.` },
 };
 
-// Lee estudiante_id de la direccion (?estudiante_id=1). Es temporal: cuando se use el token
-// de Joseline, el id saldra del token y no de la direccion.
-function leerEstudiante(req: Request): number | null {
-  const id = Number(req.query.estudiante_id);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-// Grupo de rutas; server.ts lo conecta con app.use("/api/notificaciones", ...).
 const router = Router();
 
-// GET /api/notificaciones?estudiante_id=1 -> lista de avisos, del mas reciente al mas antiguo
+// Todas las rutas requieren sesión de alumno
+router.use(soloAlumno);
+
+// GET /api/notificaciones — lista avisos del alumno autenticado
 router.get("/", async (req: Request, res: Response) => {
-  const estudianteId = leerEstudiante(req);
-  if (estudianteId === null) {
-    res.status(400).json({ error: "Falta estudiante_id" });
-    return;
-  }
+  const estudianteId = req.usuario!.id;
   try {
     const [filas] = await connection.query<FilaAviso[]>(
       `SELECT sg.id, sg.solicitud_id, s.folio, d.nombre AS documento,
@@ -66,7 +52,6 @@ router.get("/", async (req: Request, res: Response) => {
       [estudianteId]
     );
 
-    // Armamos el texto de cada aviso con el estatus y el nombre del documento.
     const avisos = filas.map((f) => {
       const texto = TEXTOS[f.estatus_id];
       return {
@@ -87,14 +72,9 @@ router.get("/", async (req: Request, res: Response) => {
   }
 });
 
-// GET /api/notificaciones/contador?estudiante_id=1 -> cuantos avisos no se han leido
-//     (el numero rojo de la pestana "Avisos")
+// GET /api/notificaciones/contador — no leídas del alumno autenticado
 router.get("/contador", async (req: Request, res: Response) => {
-  const estudianteId = leerEstudiante(req);
-  if (estudianteId === null) {
-    res.status(400).json({ error: "Falta estudiante_id" });
-    return;
-  }
+  const estudianteId = req.usuario!.id;
   try {
     const [filas] = await connection.query<FilaContador[]>(
       `SELECT COUNT(*) AS total
@@ -110,16 +90,10 @@ router.get("/contador", async (req: Request, res: Response) => {
   }
 });
 
-// PATCH /api/notificaciones/leidas?estudiante_id=1 -> marca TODOS los avisos como leidos
-//       (el boton "Marcar leidas")
+// PATCH /api/notificaciones/leidas — marca todas las del alumno autenticado como leídas
 router.patch("/leidas", async (req: Request, res: Response) => {
-  const estudianteId = leerEstudiante(req);
-  if (estudianteId === null) {
-    res.status(400).json({ error: "Falta estudiante_id" });
-    return;
-  }
+  const estudianteId = req.usuario!.id;
   try {
-    // UPDATE con JOIN: solo toca las filas de seguimiento de las solicitudes de ESTE alumno.
     await connection.query(
       `UPDATE seguimiento sg
        JOIN solicitudes s ON s.id = sg.solicitud_id
@@ -134,5 +108,4 @@ router.patch("/leidas", async (req: Request, res: Response) => {
   }
 });
 
-// Dejamos "router" disponible para que server.ts lo importe.
 export default router;
