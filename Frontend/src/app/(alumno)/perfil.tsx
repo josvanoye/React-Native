@@ -53,7 +53,7 @@ export default function Perfil() {
         )}
 
         <View style={[comun.tarjeta, { paddingVertical: 4 }]}>
-          {['✉️  ' + correoUsuario, '📞  ' + ALUMNO.telefono, '🏫  Universidad Politécnica de México'].map(t => (
+          {['✉️  ' + correoUsuario, '📞  ' + ALUMNO.telefono, '🏫  Universidad Politécnica de Victoria'].map(t => (
             <Text key={t} style={{ fontSize: 14, color: C.text, paddingVertical: 12 }}>{t}</Text>
           ))}
         </View>
