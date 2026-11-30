@@ -27,6 +27,8 @@ export type Solicitud = {
   documento: string;
   copias: number;
   estado: EstadoSolicitud;
+  /** estatus_id numérico real del backend (1-9), para decidir qué ruta llamar al avanzar */
+  estatusId?: number;
   fecha: string;
   observaciones: string;
   // Datos de la ficha de pago

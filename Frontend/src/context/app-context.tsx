@@ -98,6 +98,7 @@ function mapSolicitud(r: RawSolicitud): Solicitud {
     documento: r.documento,
     copias: r.copias,
     estado: MAPA_ESTADO[r.estatus_id] ?? 'solicitud',
+    estatusId: r.estatus_id,
     fecha: formatFecha(r.fecha_solicitud),
     observaciones: '',
     monto: r.monto ?? r.importe_total,
@@ -201,10 +202,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // solicitudId es el folio (REQ-2026-001), necesitamos el id numérico
     const sol = solicitudes.find(s => s.id === solicitudId);
     if (!sol) return;
-    // El id numérico está oculto en el folio: REQ-YYYY-NNN → NNN
     const numericId = parseInt(solicitudId.split('-').pop() ?? '0', 10);
     if (!numericId) return;
-    await apiFetch(`/api/admin/solicitudes/${numericId}/avanzar`, token, { method: 'PATCH' });
+
+    // Elegir la ruta correcta según el estatus real del backend:
+    //   1 = Solicitud enviada   → validar-pago (marca como recibida y válida)
+    //   2 = Ficha generada      → validar-pago (admin confirma que se pagó)
+    //   3 = Pago en banco       → validar-pago (mismo caso)
+    //   4+ = Pago validado, etc → avanzar (flujo normal)
+    const estatusId = sol.estatusId ?? 1;
+    const ruta = estatusId <= 3
+      ? `/api/admin/solicitudes/${numericId}/validar-pago`
+      : `/api/admin/solicitudes/${numericId}/avanzar`;
+
+    await apiFetch(ruta, token, { method: 'PATCH' });
     recargarSolicitudes();
   }
 
