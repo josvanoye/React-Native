@@ -33,10 +33,10 @@ export default function Avisos() {
                             paddingVertical: 16,
                             borderBottomWidth: 1,
                             borderBottomColor: C.border,
-                            backgroundColor: a.leido ? 'transparent' : 'rgba(109,40,217,0.05)',
+                            backgroundColor: a.leido ? 'transparent' : 'rgba(109,40,217,0.04)',
                         }}
                     >
-                        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
+                        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
                             <Text style={{ fontSize: 16 }}>🔔</Text>
                         </View>
                         <View style={{ flex: 1 }}>

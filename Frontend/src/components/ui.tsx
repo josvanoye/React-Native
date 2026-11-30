@@ -1,9 +1,9 @@
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { C } from '@/constants/colores';
-import { ETIQUETAS_ESTADO } from '@/data/datos';
+import { ETIQUETAS_CORTAS } from '@/data/datos';
 
 export const comun = StyleSheet.create({
   etiqueta: {
@@ -164,18 +164,17 @@ export function Fila({
   );
 }
 
+// Colores de la insignia según el estado de la solicitud
 const COLORES_ESTADO: Record<string, { bg: string; texto: string }> = {
-  solicitud: { bg: '#EFF6FF', texto: '#1D4ED8' },
-  revision: { bg: '#FEF3C7', texto: '#B45309' },
-  pago: { bg: '#FEE2E2', texto: '#B91C1C' },
-  preparacion: { bg: '#F3E8FF', texto: '#7C3AED' },
-  listo: { bg: '#D1FAE5', texto: '#047857' },
-  entregado: { bg: '#E5E7EB', texto: '#374151' },
+  solicitud: { bg: '#FFFBEB', texto: '#B45309' },
+  preparacion: { bg: '#EFF6FF', texto: '#1D4ED8' },
+  listo: { bg: '#ECFDF5', texto: '#047857' },
+  entregado: { bg: '#EEF2FF', texto: '#4338CA' },
 };
 
 export function Insignia({ estado }: { estado: string }) {
   const c = COLORES_ESTADO[estado] || { bg: '#F3F4F6', texto: '#4B5563' };
-  const etiqueta = (ETIQUETAS_ESTADO as Record<string, string>)[estado] || estado;
+  const etiqueta = (ETIQUETAS_CORTAS as Record<string, string>)[estado] || estado;
   return (
     <View
       style={{
@@ -197,4 +196,110 @@ export function icono(simbolo: string) {
   return function TabIcon() {
     return <Text style={{ fontSize: 18 }}>{simbolo}</Text>;
   };
+}
+
+// Logo de PoliDocs hecho con vistas (sin librerías extra)
+export function Logo({ tamano = 76 }: { tamano?: number }) {
+  const k = tamano / 72;
+  return (
+    <View
+      style={{
+        width: tamano,
+        height: tamano,
+        borderRadius: 20 * k,
+        backgroundColor: C.purpleL,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {/* Hoja blanca */}
+      <View
+        style={{
+          width: 46 * k,
+          height: 54 * k,
+          borderRadius: 8 * k,
+          backgroundColor: '#fff',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ fontSize: 22 * k }}>🎓</Text>
+      </View>
+      {/* Circulito verde con palomita */}
+      <View
+        style={{
+          position: 'absolute',
+          right: -3 * k,
+          bottom: -3 * k,
+          width: 27 * k,
+          height: 27 * k,
+          borderRadius: 14 * k,
+          backgroundColor: '#14B8A6',
+          borderWidth: 3 * k,
+          borderColor: '#fff',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Text style={{ color: '#fff', fontSize: 12 * k, fontWeight: '800' }}>✓</Text>
+      </View>
+    </View>
+  );
+}
+
+// Lista desplegable (React Native no tiene <select>, así que la armamos nosotros)
+export function Selector({
+  valor,
+  opciones,
+  placeholder,
+  onChange,
+}: {
+  valor: string;
+  opciones: string[];
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <View>
+      <TouchableOpacity
+        style={[comun.input, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+        onPress={() => setAbierto(v => !v)}
+      >
+        <Text style={{ flex: 1, fontSize: 14, color: valor ? C.text : C.textMute }}>{valor || placeholder}</Text>
+        <Text style={{ color: C.textMute }}>{abierto ? '⌃' : '⌄'}</Text>
+      </TouchableOpacity>
+      {abierto && (
+        <View
+          style={{
+            marginTop: 6,
+            backgroundColor: C.card,
+            borderWidth: 1,
+            borderColor: C.border,
+            borderRadius: 16,
+            overflow: 'hidden',
+          }}
+        >
+          {opciones.map(o => (
+            <TouchableOpacity
+              key={o}
+              onPress={() => {
+                onChange(o);
+                setAbierto(false);
+              }}
+              style={{
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                borderBottomWidth: 1,
+                borderBottomColor: C.border,
+                backgroundColor: o === valor ? C.cream : C.card,
+              }}
+            >
+              <Text style={{ fontSize: 14, color: C.text }}>{o}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
 }

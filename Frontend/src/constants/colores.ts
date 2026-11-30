@@ -1,17 +1,18 @@
 // Todos los colores de la app en un solo lugar.
 export const C = {
-  bg: '#FAF7F2',        // fondo crema de las pantallas
+  bg: '#F8F7FC',        // fondo de las pantallas
   card: '#FFFFFF',      // blanco de las tarjetas y campos
-  purple: '#4A1D96',    // morado principal (fondo del login, botones)
+  purple: '#6D28D9',    // morado principal (encabezados, botones)
   purpleL: '#7C3AED',   // morado más claro (textos que se presionan)
-  purpleXL: '#3B0764',  // morado oscuro profundo
-  textMute: '#8B7BAA',  // gris morado (etiquetas y textos de ejemplo)
-  textMid: '#5B4B75',   // morado intermedio
-  border: '#E5DCF5',    // color del borde de los campos
-  text: '#1E0A40',      // color del texto principal
-  red: '#DC2626',       // rojo de error
-  green: '#10B981',     // verde éxito
-  amber: '#D97706',     // ámbar advertencia
-  cream: '#F4EFFC',     // fondo lila suave
-  admin: '#1E1B4B',     // encabezado administrativo
+  purpleXL: '#5B21B6',  // morado oscuro profundo
+  lilac: '#DED8FE',     // lila claro
+  textMute: '#7F718F',  // gris morado (etiquetas y textos de ejemplo)
+  textMid: '#5C4B70',   // morado intermedio
+  border: '#E8E0F0',    // color del borde de los campos
+  text: '#2B1B3F',      // color del texto principal
+  red: '#EF4444',       // rojo de error
+  green: '#16A34A',     // verde éxito
+  amber: '#F97316',     // naranja advertencia
+  cream: '#F3E8FF',     // fondo lila suave
+  admin: '#7C3AED',     // botones y filtros del administrador
 };
