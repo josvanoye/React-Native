@@ -37,6 +37,7 @@ export default function Detalle() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Encabezado titulo="Detalle" atras={() => router.back()} derecha={<Insignia estado={sol.estado} />} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+        {/* Datos del alumno */}
         <View style={comun.tarjeta}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
             <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
@@ -48,15 +49,19 @@ export default function Detalle() {
             </View>
           </View>
           <Fila etiqueta="Matrícula" valor={sol.matricula} />
-          <Fila etiqueta="Semestre" valor={sol.semestre} />
+          <Fila etiqueta="Cuatrimestre" valor={sol.cuatrimestre} />
           <Fila etiqueta="Correo" valor={sol.correo} />
         </View>
 
+        {/* Datos de la solicitud y del pago */}
         <View style={comun.tarjeta}>
           <Text style={{ fontSize: 14, fontWeight: '600', color: C.text, marginBottom: 4 }}>{sol.documento}</Text>
           <Fila etiqueta="ID" valor={sol.id} />
           <Fila etiqueta="Copias" valor={String(sol.copias)} />
           <Fila etiqueta="Fecha de solicitud" valor={sol.fecha} />
+          {sol.referenciaPago && <Fila etiqueta="Referencia de pago" valor={sol.referenciaPago} />}
+          {sol.monto !== undefined && <Fila etiqueta="Monto" valor={`$${sol.monto}.00 MXN`} resaltar />}
+          {sol.fechaLimitePago && <Fila etiqueta="Fecha límite de pago" valor={sol.fechaLimitePago} />}
         </View>
 
         <TouchableOpacity style={[comun.tarjeta, { flexDirection: 'row', justifyContent: 'space-between' }]} onPress={() => setHistorial(v => !v)}>
@@ -88,6 +93,7 @@ export default function Detalle() {
         </View>
       </ScrollView>
 
+      {/* Barra de abajo: progreso y botón para avanzar */}
       <View style={{ padding: 20, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.bg }}>
         <View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>
           {ORDEN_ESTADOS.map((e, i) => (

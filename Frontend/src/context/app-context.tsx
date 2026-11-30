@@ -6,7 +6,6 @@ import {
   AVISOS_INICIALES,
   Aviso,
   DocumentoTipo,
-  EstadoSolicitud,
   ETIQUETAS_ESTADO,
   ORDEN_ESTADOS,
   Solicitud,
@@ -17,15 +16,16 @@ type AppContextType = {
   solicitudes: Solicitud[];
   avisos: Aviso[];
   noLeidos: number;
-  crearSolicitud: (doc: DocumentoTipo, copias: number) => void;
+  // Ahora regresa la solicitud creada para poder mostrar su ficha de pago
+  crearSolicitud: (doc: DocumentoTipo, copias: number) => Solicitud;
   avanzarEstado: (id: string, observaciones?: string) => void;
   marcarAvisosLeidos: () => void;
 };
 
 const AppContext = createContext<AppContextType | null>(null);
 
-function fechaHoy() {
-  const d = new Date();
+// Convierte una fecha a texto dd/mm/aaaa
+function formatoFecha(d: Date) {
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   return `${dd}/${mm}/${d.getFullYear()}`;
@@ -39,25 +39,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const noLeidos = avisos.filter(a => !a.leido).length;
 
   function crearSolicitud(doc: DocumentoTipo, copias: number) {
-    const id = `REQ-2026-${String(solicitudes.length + 1).padStart(3, '0')}`;
+    const hoy = new Date();
+    const numero = solicitudes.length + 1;
+    const matricula = usuario?.matricula || ALUMNO.matricula;
+    const id = `REQ-${hoy.getFullYear()}-${String(numero).padStart(3, '0')}`;
+
+    // La fecha límite de pago es 5 días después de solicitar
+    const limite = new Date(hoy);
+    limite.setDate(limite.getDate() + 5);
+
     const nueva: Solicitud = {
       id,
       nombreAlumno: usuario?.nombre || ALUMNO.nombre,
-      matricula: usuario?.matricula || ALUMNO.matricula,
+      matricula,
       carrera: ALUMNO.carrera,
-      semestre: ALUMNO.semestre,
+      cuatrimestre: ALUMNO.cuatrimestre,
       correo: usuario?.correo || ALUMNO.correo,
       documento: doc.nombre,
       copias,
       estado: 'solicitud',
-      fecha: fechaHoy(),
+      fecha: formatoFecha(hoy),
       observaciones: '',
+      monto: doc.costo * copias,
+      referenciaPago: `UPV-${matricula}-${String(numero).padStart(3, '0')}`,
+      fechaLimitePago: formatoFecha(limite),
     };
     setSolicitudes(prev => [...prev, nueva]);
     setAvisos(prev => [
       { id: `n${Date.now()}`, titulo: 'Solicitud enviada', texto: `Tu solicitud de ${doc.nombre} fue recibida y está en proceso.`, hora: 'Ahora', leido: false, solicitudId: id },
       ...prev,
     ]);
+    return nueva;
   }
 
   function avanzarEstado(id: string, observaciones?: string) {

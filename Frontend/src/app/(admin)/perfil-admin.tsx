@@ -11,21 +11,25 @@ export default function PerfilAdmin() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Cabecera fondo={C.admin}>
-        <Text style={{ fontSize: 24, fontWeight: '700', color: '#fff' }}>Mi perfil</Text>
+      <Cabecera>
+        <Text style={{ fontSize: 24, fontWeight: '800', color: '#fff' }}>Mi perfil</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}>
           <View style={styles.avatar}><Text style={{ fontSize: 30 }}>🏫</Text></View>
           <View>
-            <Text style={{ fontSize: 17, fontWeight: '600', color: '#fff' }}>Lic. Ana González R.</Text>
-            <Text style={{ fontSize: 12, color: '#DDD6FE' }}>Departamento de Servicios Escolares</Text>
-            <Text style={{ fontSize: 12, color: '#DDD6FE' }}>agonzalez@upv.edu.mx</Text>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: '#fff' }}>Lic. Ana González R.</Text>
+            <Text style={{ fontSize: 12, color: '#EDE9FE' }}>Departamento de Servicios Escolares</Text>
+            <Text style={{ fontSize: 12, color: '#EDE9FE' }}>agonzalez@upv.edu.mx</Text>
           </View>
         </View>
       </Cabecera>
 
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
         <View style={[comun.tarjeta, { paddingVertical: 4 }]}>
+<<<<<<< HEAD
           {['✉️  agonzalez@upv.edu.mx', '📞  +52 (834) 150 09 87', '🏫  Universidad Politécnica de Victoria'].map(t => (
+=======
+          {['✉️  ana.gonzalez@uni.edu.mx', '📞  +52 (55) 9876 5432', '🏫  Universidad Politécnica de Victoria'].map(t => (
+>>>>>>> origin/mis-cambios
             <Text key={t} style={{ fontSize: 14, color: C.text, paddingVertical: 12 }}>{t}</Text>
           ))}
         </View>
@@ -53,6 +57,6 @@ export default function PerfilAdmin() {
 }
 
 const styles = StyleSheet.create({
-  avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
+  avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginRight: 16 },
   pref: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.border },
 });
