@@ -1,3 +1,4 @@
 .env
 node_modules/
 dist/
+database/local_seed_private.sql

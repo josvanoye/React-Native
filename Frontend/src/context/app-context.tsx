@@ -30,14 +30,19 @@ type AppContextType = {
 // ─── Helpers de fetch ─────────────────────────────────────────────────────────
 
 async function apiFetch<T>(path: string, token: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...(init?.headers ?? {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new Error(`No se pudo conectar con el servidor (${API_URL}).`);
+  }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error((data as { error?: string })?.error ?? 'Error del servidor');
   return data as T;
