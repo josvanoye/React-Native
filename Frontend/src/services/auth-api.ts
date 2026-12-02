@@ -41,7 +41,7 @@ function getDefaultApiUrl(): string {
 
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 export const API_URL = (configuredApiUrl || getDefaultApiUrl()).replace(/\/$/, "");
-
+console.log("API_URL en uso:", API_URL);
 async function post<T>(path: string, body: Record<string, string | number>): Promise<T> {
   let response: Response;
   try {
@@ -54,9 +54,14 @@ async function post<T>(path: string, body: Record<string, string | number>): Pro
     throw new Error(`No se pudo conectar con el servidor (${API_URL}).`);
   }
 
-  const result = (await response.json()) as { mensaje?: string } & Partial<T>;
-  if (!response.ok) {
-    throw new Error(result.mensaje ?? "Ocurrió un error al comunicarse con el servidor.");
+  const result = (await response.json().catch(() => null)) as
+    | ({ mensaje?: string } & Partial<T>)
+    | null;
+  if (!response.ok || !result) {
+    throw new Error(
+      result?.mensaje ??
+        `Ocurrió un error al comunicarse con el servidor (HTTP ${response.status}).`,
+    );
   }
 
   return result as T;
