@@ -1,67 +1,93 @@
-# Welcome to your Expo app 👋
+# PoliDocs
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicación móvil para solicitar documentos escolares de la Universidad Politécnica de Victoria, pagarlos con una ficha de pago de referencia única y dar seguimiento al trámite. Incluye un módulo administrativo para validar pagos y avanzar cada solicitud hasta su entrega.
 
-## Get started
+Proyecto de la materia Desarrollo de Aplicaciones Móviles.
 
-1. Install dependencies
+## Tecnologías
 
-   ```bash
-   npm install
-   ```
+- **App:** React Native, Expo y Expo Router (TypeScript)
+- **Servidor:** Node.js, Express y TypeScript
+- **Base de datos:** MySQL 8.0+
+- **Seguridad:** bcryptjs (contraseñas) y JWT (sesiones de 8 horas)
 
-2. Start the app
+## Estructura
 
-   ```bash
-   npx expo start
-   ```
+- `Backend/`: API REST y script de la base de datos.
+- `Frontend/`: aplicación móvil.
+- `docs/`: informe técnico.
 
-In the output, you'll find options to open the app in a
+## Instalación y ejecución
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+### Requisitos
+- Node.js y npm
+- MySQL 8.0+
+- Expo Go en el celular (opcional, para pruebas en dispositivo físico)
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+### 1. Base de datos
+Crea la base `polidoc` ejecutando el script `Backend/database/schema.sql` en MySQL.
 
-## Get a fresh project
+### 2. Variables de entorno
+Copia `Backend/.env.example` a `Backend/.env` y completa los datos de conexión a MySQL y `JWT_SECRET`.
 
-When you're ready, run:
+Genera un `JWT_SECRET` aleatorio de al menos 32 bytes:
 
 ```bash
-npm run reset-project
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### 3. Dependencias
+```bash
+npm install
+cd Backend && npm install
+cd ../Frontend && npm install
+```
 
-### Other setup steps
+### 4. Cuenta de administrador
+Las cuentas administrativas no se crean desde la app: se insertan directamente en la tabla `administradores`. La contraseña debe guardarse como hash bcrypt. Para generarlo (dentro de `Backend/`):
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+node -e "console.log(require('bcryptjs').hashSync('tu_contraseña', 10))"
+```
 
-## Learn more
+Copia el hash resultante en la columna `contrasena` al insertar el administrador.
 
-To learn more about developing your project with Expo, look at the following resources:
+### 5. Ejecutar
+En una terminal:
+```bash
+npm run backend
+```
+En otra terminal:
+```bash
+npm run frontend
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Verifica que el servidor responda en `http://localhost:3000/api/test`.
 
-## Join the community
+### Conexión desde la app
+La app usa `localhost` en web y simuladores, `10.0.2.2` en el emulador Android, y detecta la IP de la computadora en un teléfono físico con Expo Go. Si el teléfono no logra conectarse:
+- Ambos dispositivos deben estar en la misma red Wi-Fi.
+- Permite conexiones entrantes al puerto 3000 en el firewall.
+- O define `EXPO_PUBLIC_API_URL` en un `.env` de la raíz con la IP de la computadora, por ejemplo `http://192.168.1.10:3000` (no uses `localhost` en el teléfono).
 
-Join our community of developers creating universal apps.
+### Servidor en la nube
+Servidor desplegado en Render: `https://react-native-2817.onrender.com`. El plan gratuito suspende el servidor tras un tiempo sin uso, por lo que la primera petición puede tardar varios segundos.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## API
 
-## Autenticación y registro
+- `POST /api/auth/register`: registro de estudiantes.
+- `POST /api/auth/login`: inicio de sesión con matrícula o correo (estudiante) o correo (administrador).
+- `GET /api/documentos`: catálogo de documentos.
+- `/api/solicitudes`: crear y consultar solicitudes del alumno.
+- `/api/notificaciones`: avisos y contador de no leídos.
+- `/api/admin`: solicitudes, métricas, validar o rechazar pagos, avanzar etapa y cancelar.
 
-El backend usa las tablas existentes `estudiantes` y `administradores`. Expone `POST /api/auth/register` para registrar estudiantes y `POST /api/auth/login` para iniciar sesión con matrícula/correo de estudiante o correo administrativo. Las contraseñas se guardan con hash; el registro público no permite crear administradores.
+## Equipo
 
-1. Conserva los datos de MySQL que ya tengas en `Backend/.env` y agrega `JWT_SECRET` desde `Backend/.env.example`.
-2. Configura `JWT_SECRET` con una cadena aleatoria de al menos 32 bytes. Puedes generarla con `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-3. Inserta tus administradores directamente en `administradores`, tal como está definido en el esquema. El valor de `contrasena` debe ser un hash bcrypt compatible con `bcryptjs`.
-4. En una terminal, inicia el backend con `npm run backend` (o `cd Backend && npm run dev`). En otra terminal, inicia el frontend con `npm run frontend` (o `cd Frontend && npm start`).
+- Sofia Magdalena Acuña Ibarra
+- Ana Cassandra Cruz Villanueva
+- Joseline Alejandra Vanoye Mata
 
-Comprueba que el backend responda abriendo `http://localhost:3000/api/test` en la computadora. La app usa `localhost` en web y simuladores, `10.0.2.2` en el emulador Android y detecta la dirección del equipo que ejecuta Expo en un teléfono físico. Si el teléfono no logra conectarse, ambos deben estar en la misma red Wi-Fi; permite conexiones entrantes al puerto 3000 en el firewall o configura `EXPO_PUBLIC_API_URL` en el `.env` de la raíz con la IP LAN de la computadora, por ejemplo `http://192.168.1.10:3000` (no uses `localhost` en el teléfono).
+## Licencia
+
+MIT
